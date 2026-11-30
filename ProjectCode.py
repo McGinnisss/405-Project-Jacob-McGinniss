@@ -7,7 +7,7 @@ import seaborn as sns
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 RESEARCH_QUESTION = (
-    "During the period covered by this dataset, do retail sales show "
+    "During the period covered by this dataset, do retail sales of alcoholic beverages show "
     "consistent seasonal differences across months?"
 )
 
@@ -17,10 +17,49 @@ st.title("AI-assistant Data Scienece Report")
 
 st.write("Example of something")
 
+# cleans the currency column by removing commas and converting to numeric
+def clean_currency_col(series: pd.Series):
+    cleaned = (
+        series.astype(str)
+        .str.strip()
+        .str.replace(",", "", regex=False)
+        .str.replace(r"^\((.*)\)$", r"-\1", regex=True)
+    )
+    cleaned = cleaned.where(~series.isna(), other=None)
+    return pd.to_numeric(cleaned, errors="coerce")
+
+
 @st.cache_data
 def load_data(file):
-    return pd.read_csv(file)
+    df = pd.read_csv(file)
+    for col in ["RETAIL SALES", "RETAIL TRANSFERS", "WAREHOUSE SALES"]:
+        if col in df.columns:
+            df[col] = clean_currency_col(df[col])
+    return df
 
+
+# Define alcoholic beverage categories
+ALCOHOLIC_TYPES = ["WINE", "LIQUOR", "BEER"]
+# filter the dataset to include only alcoholic beverage types and aggregate sales by year and month
+@st.cache_data
+def build_monthly_sales(df: pd.DataFrame) -> pd.DataFrame:
+    required_cols = {"YEAR", "MONTH", "RETAIL SALES", "ITEM TYPE"}
+    if not required_cols.issubset(df.columns):
+        return pd.DataFrame()
+
+    item_types = df["ITEM TYPE"].astype(str).str.strip().str.upper()
+    filtered_df = df[df["ITEM TYPE"].notna() & item_types.isin(ALCOHOLIC_TYPES)]
+
+    return (
+        filtered_df.groupby(["YEAR", "MONTH"], as_index=False)
+        .agg(
+            total_retail_sales=("RETAIL SALES", "sum"),
+            mean_item_retail_sales=("RETAIL SALES", "mean"),
+            median_item_retail_sales=("RETAIL SALES", "median"),
+            item_rows=("RETAIL SALES", "count"),
+        )
+        .sort_values(["YEAR", "MONTH"])
+    )
 
 
 upload_file = st.file_uploader(
