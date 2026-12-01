@@ -49,6 +49,12 @@ def load_data(file):
             df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
     return df
 
+# make it so that only alcoholic beverage types are included in the dataset
+def filter_alcoholic(df: pd.DataFrame):
+    if "ITEM TYPE" not in df.columns:
+        return df.iloc[0:0]  # empty frame with the same columns
+    item_types = df["ITEM TYPE"].astype(str).str.strip().str.upper()
+    return df[item_types.isin(ALCOHOLIC_TYPES)].copy()
 
 # filter the dataset to include only alcoholic beverage types and aggregate sales by year and month
 @st.cache_data
@@ -56,9 +62,8 @@ def build_monthly_sales(df: pd.DataFrame):
     required_cols = {"YEAR", "MONTH", "RETAIL SALES", "ITEM TYPE"}
     if not required_cols.issubset(df.columns):
         return pd.DataFrame()
-
-    item_types = df["ITEM TYPE"].astype(str).str.strip().str.upper()
-    filtered_df = df[item_types.isin(ALCOHOLIC_TYPES)].copy()
+    
+    filtered_df = filter_alcoholic(df)
 
     monthly = (
         filtered_df.groupby(["YEAR", "MONTH"], as_index=False)
@@ -76,8 +81,8 @@ def build_monthly_sales(df: pd.DataFrame):
     )
     return monthly
 
-def build_compact_summary(df: pd.DataFrame, monthly_df: pd.DataFrame):
-    numeric_cols = [c for c in ["RETAIL SALES", "RETAIL TRANSFERS", "WAREHOUSE SALES"] if c in df.columns]
+def build_compact_summary(df: pd.DataFrame, alc_df: pd.DataFrame, monthly_df: pd.DataFrame):
+    numeric_cols = [c for c in ["RETAIL SALES", "RETAIL TRANSFERS", "WAREHOUSE SALES"] if c in alc_df.columns]
     item_counts = df["ITEM TYPE"].value_counts(dropna=False).to_dict() if "ITEM TYPE" in df.columns else {}
     monthly_grid = (
         monthly_df.pivot(index="YEAR", columns="MONTH", values="total_retail_sales")
@@ -88,12 +93,12 @@ def build_compact_summary(df: pd.DataFrame, monthly_df: pd.DataFrame):
         else "N/A"
     )
     return (
-        f"Shape: {df.shape}\n"
-        f"Dtypes: {df.dtypes.astype(str).to_dict()}\n"
-        f"Missing values: {df.isnull().sum().to_dict()}\n"
-        f"ITEM TYPE counts: {item_counts}\n"
-        f"Numeric summary:\n{df[numeric_cols].describe().to_string() if numeric_cols else 'N/A'}\n"
-        f"Monthly retail sales totals (rows = year, columns = month):\n{monthly_grid}\n"
+        f"Full file shape: {df.shape}; alcoholic rows only: {alc_df.shape}\n"
+        f"Dtypes: {alc_df.dtypes.astype(str).to_dict()}\n"
+        f"Missing values (alcoholic rows only): {alc_df.isnull().sum().to_dict()}\n"
+        f"ITEM TYPE counts (full file, before filtering): {item_counts}\n"
+        f"Numeric summary (alcoholic rows only):\n{alc_df[numeric_cols].describe().to_string() if numeric_cols else 'N/A'}\n"
+        f"Monthly retail sales totals, alcoholic only (rows = year, columns = month):\n{monthly_grid}\n"
         f"Monthly sales summary:\n{monthly_df[['total_retail_sales', 'mean_item_retail_sales', 'item_rows']].describe().to_string() if not monthly_df.empty else 'N/A'}"
     )
 
@@ -131,10 +136,9 @@ st.subheader("Data Overview")
 # print the header
 st.dataframe(data.head())
 
+alc_data = filter_alcoholic(data)
 monthly_df = build_monthly_sales(data)
-summary = build_compact_summary(data, monthly_df)
-
-
+summary = build_compact_summary(data, alc_data, monthly_df)
 
 
 
@@ -155,10 +159,12 @@ if st.session_state.overview is None:
     3. Limitations that affect answering the research question
 
     Notes on reading the summary:
-    - In the monthly grid, rows are years and columns are months. NaN means there is
+    1. In the monthly grid, rows are years and columns are months. NaN means there is
       no data for that month, so treat years with NaN cells as partial years.
-    - Sales totals may include year-over-year growth, so compare months within the
+    2. Sales totals may include year-over-year growth, so compare months within the
       same year where possible.
+    3. Statistics labeled "alcoholic rows only" cover WINE, LIQUOR, BEER, and KEGS.
+      The full file shape and the ITEM TYPE counts cover the whole file.
 
     If the summary doesn't contain enough information for a point, say so
     instead of guessing.
