@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 import json
-
+import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 
@@ -289,3 +289,13 @@ except Exception as e:
 @st.cache_data
 def steps_eda():
     return get_text(llm.invoke("What are the steps of EDA? Please provide a concise answer"))
+
+
+
+
+
+
+
+
+
+st.write("https://github.com/McGinnisss/405-Project-Jacob-McGinniss")
