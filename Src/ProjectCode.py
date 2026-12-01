@@ -26,6 +26,8 @@ MONTH_NAMES = {
     7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec",
 }
 
+# helper start
+
 # cleans the currency column by removing commas, converting to numeric removing $, and converting negative values in parentheses to negative numbers
 def clean_currency_col(series: pd.Series):
     cleaned = (
@@ -112,10 +114,17 @@ def get_text(response):
         if isinstance(block, dict) and block.get("type") == "text"
     )
 
+def extract_code(response):
+    text = get_text(response).strip()
+    text = text.removeprefix("```python").removeprefix("```").removesuffix("```")
+    return text.strip()
+
 def parse_json_response(response):
     text = get_text(response).strip()
     text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     return json.loads(text)
+
+# helper end
 
 upload_file = st.file_uploader(
     "Upload your CSV dataset",
@@ -227,88 +236,52 @@ for i, plot in enumerate(st.session_state.EDA_figure, start=1):
         st.write(f"**Columns:** {', '.join(plot['columns'])}")
         st.write(plot["reason"])
 
-# if "EDA_figure_code" not in st.session_state:
-#     st.session_state.EDA_figure_code = None
+if "EDA_figure_code" not in st.session_state:
+    st.session_state.EDA_figure_code = None
 
-# if st.session_state.EDA_figure_code is None:
-#     prompt = f"""
-#         You are an expert Python data visualization assistant.
+if st.session_state.EDA_figure_code is None:
+    spec = json.dumps(st.session_state.EDA_figure, indent=2)
+    prompt = f"""
+You are an expert Python data visualization assistant.
 
-#         Dataset Summary:
-    
-#         {summary}
-        
-#         Write clear, executable Python code using Matplotlib and Seaborn to create one figure containing exactly two subplots.
+Write executable Python code using Matplotlib and Seaborn that creates one
+separate figure per plot in the JSON specification below.
 
-#         I will provide:
-#         1. A pandas DataFrame named `data`
-#         2. A JSON specification describing the two subplots
-
-#         Requirements:
-#         - Use `matplotlib.pyplot` and `seaborn`.
-#         - Create exactly two subplots in one figure.
-#         - Use only columns that exist in `data`. Do not invent column names or data.
-#         - If a required column or setting is missing or invalid, add a short Python comment identifying the issue and use a reasonable fallback.
-
-#         <json_specification>
-#         [
-#         {{
-#             "plot_type": "scatterplot",
-#             "columns": ["children", "label"],
-#             }},
-#         {{
-#             "plot_type": "boxplot",
-#             "columns": ["sex", "label"],
-#             }}
-#         ]
-#         </json_specification>
-#     """
-
-#     response = llm.invoke(prompt)
-#     st.session_state.EDA_figure_code = response.content
-
-# st.subheader("AI Suggested Plot code")
-# st.write(st.session_state.EDA_figure_code)
+Rules:
+1. A pandas DataFrame named `monthly_df` already exists. Do not load or create data.
+2. Its only columns are: YEAR, MONTH, total_retail_sales, mean_item_retail_sales,
+  item_rows, month_label, year_month.
+3. `plt`, `sns`, and `pd` are already imported. Do not import anything.
+4. Use only those columns. If a spec uses a column that is not in the list,
+  substitute the closest valid column and add a short comment saying so.
+5. Give every subplot a title and axis labels.
+6. Assign the figure to a variable named `fig`. Do not call plt.show() or any st.* function.
+7. Return ONLY Python code, no markdown fences, no explanation.
+8. Append every figure to a list named `figs`, in the same order as the specification.
 
 
-# # AI code execution
+<json_specification>
+{spec}
+</json_specification>
+"""
+    response = llm.invoke(prompt)
+    st.session_state.EDA_figure_code = extract_code(response)
 
-# # Create a dummy DataFrame for demonstration purposes,
+st.subheader("AI Suggested Plot code")
+st.code(st.session_state.EDA_figure_code, language="python")
 
-# # Create a figure with two subplots
-# fig, axes = plt.subplots(1, 2, figsize=(16, 6))
-# fig.suptitle('Data Visualization', fontsize=16)
-
-# # Subplot 1: scatterplot
-# # Check if 'children' and 'label' columns exist
-# if 'children' in data.columns and 'label' in data.columns:
-#     sns.scatterplot(x='children', y='label', data=data, ax=axes[0])
-#     axes[0].set_title('Scatter Plot of Children vs. Label')
-#     axes[0].set_xlabel('Number of Children')
-#     axes[0].set_ylabel('Label')
-# else:
-#     # Fallback if columns are missing
-#     axes[0].text(0.5, 0.5, "Required columns 'children' or 'label' for scatterplot not found.",
-#                 horizontalalignment='center', verticalalignment='center', transform=axes[0].transAxes)
-#     axes[0].set_title('Scatter Plot (Columns Missing)')
-
-# # Subplot 2: boxplot
-# # Check if 'sex' and 'label' columns exist
-# if 'sex' in data.columns and 'label' in data.columns:
-#     sns.boxplot(x='sex', y='label', data=data, ax=axes[1])
-#     axes[1].set_title('Box Plot of Label by Sex')
-#     axes[1].set_xlabel('Sex')
-#     axes[1].set_ylabel('Label')
-# else:
-#     # Fallback if columns are missing
-#     axes[1].text(0.5, 0.5, "Required columns 'sex' or 'label' for boxplot not found.",
-#                 horizontalalignment='center', verticalalignment='center', transform=axes[1].transAxes)
-#     axes[1].set_title('Box Plot (Columns Missing)')
-
-# plt.tight_layout(rect=[0, 0.03, 1, 0.95]) # Adjust layout to prevent title overlap
-# # plt.show()
-
-# st.pyplot(fig)
+# Run the AI generated code to create the plots
+namespace = {"monthly_df": monthly_df.copy(), "plt": plt, "sns": sns, "pd": pd}
+try:
+    exec(st.session_state.EDA_figure_code, namespace)
+    for i, fig in enumerate(namespace["figs"]):
+        with st.container(border=True):
+            if i < len(st.session_state.EDA_figure):
+                st.markdown(f"**{st.session_state.EDA_figure[i]['plot_type'].title()}**")
+            st.pyplot(fig)
+            plt.close(fig)
+except Exception as e:
+    st.error(f"The AI-generated plot code failed: {e}")
 
 
 # @st.cache_data
