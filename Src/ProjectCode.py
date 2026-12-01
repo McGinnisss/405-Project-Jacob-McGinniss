@@ -220,7 +220,9 @@ if st.session_state.EDA_figure is None:
     - columns
     - reason
 
-    Only return JSON
+    Return ONLY a JSON list (no markdown, no extra text) in this format:
+    [{{"plot_type": "boxplot", "columns": ["MONTH", "total_retail_sales"], "reason": "one sentence"}}]
+
 """
     response = llm.invoke(prompt)
     try:
@@ -255,7 +257,7 @@ Rules:
 4. Use only those columns. If a spec uses a column that is not in the list,
   substitute the closest valid column and add a short comment saying so.
 5. Give every subplot a title and axis labels.
-6. Assign the figure to a variable named `fig`. Do not call plt.show() or any st.* function.
+6. Do not call plt.show() or any st.* function.
 7. Return ONLY Python code, no markdown fences, no explanation.
 8. Append every figure to a list named `figs`, in the same order as the specification.
 
@@ -284,12 +286,6 @@ except Exception as e:
     st.error(f"The AI-generated plot code failed: {e}")
 
 
-# @st.cache_data
-# def steps_eda():
-#     steps_eda = llm.invoke('What are the steps of EDA? Please provide a concise answer')
-#     return steps_eda.content
-
-# # sidebar
-# with st.sidebar:
-#     st.write('What are the steps of EDA')
-#     st.write(steps_eda())
+@st.cache_data
+def steps_eda():
+    return get_text(llm.invoke("What are the steps of EDA? Please provide a concise answer"))
