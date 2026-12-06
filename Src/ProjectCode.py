@@ -12,7 +12,13 @@ RESEARCH_QUESTION = (
     "consistent seasonal differences across months?"
 )
 
-llm = ChatGoogleGenerativeAI(model = "gemini-3.5-flash", temperature = 0.1)
+primary = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash", temperature=0.1, max_retries=6, timeout=90
+)
+backup = ChatGoogleGenerativeAI(
+    model="gemini-2.5-flash", temperature=0.1, max_retries=3, timeout=90
+)
+llm = primary.with_fallbacks([backup])
 
 st.title("AI-assistant Data Science Report")
 
@@ -145,9 +151,15 @@ st.subheader("Data Overview")
 # print the header
 st.dataframe(data.head())
 
+st.subheader("Descriptive Statistics")
+
 alc_data = filter_alcoholic(data)
 monthly_df = build_monthly_sales(data)
 summary = build_compact_summary(data, alc_data, monthly_df)
+
+stats_cols = ["total_retail_sales", "mean_item_retail_sales", "median_item_retail_sales", "item_rows"]
+st.write("**All alcoholic sales, monthly totals**")
+st.dataframe(monthly_df[stats_cols].describe().round(2))
 
 
 
