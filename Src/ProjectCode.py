@@ -50,7 +50,7 @@ def clean_currency_col(series: pd.Series):
 @st.cache_data
 def load_data(file):
     df = pd.read_csv(file)
-    for col in ["RETAIL SALES", "RETAIL TRANSFERS", "WAREHOUSE SALES"]:
+    for col in NUMERIC_COLS:
         if col in df.columns:
             df[col] = clean_currency_col(df[col])
     for col in ["YEAR", "MONTH"]:
@@ -251,13 +251,12 @@ st.markdown("""
 - Missing values: There are only missing values in the SUPPLIER column and 
                 because SUPPLIER is not part of the data that is getting 
                 analyzed it does not need to be directly handled.
-- Outliers: Many values are zero, which inflates the outlier count, most noticeably for RETAIL TRANSFERS. 
+- Outliers: The IQR rule flagged 15.5% (RETAIL SALES), 16.5% (RETAIL TRANSFERS), and 14.5% (WAREHOUSE SALES) 
+            of rows. Many values are zero, which inflates the outlier count, most noticeably for RETAIL TRANSFERS. 
             The outliers that remain reflect the heavy right skew of sales data, where a few high-volume 
-            items sell far more than most. The IQR rule flagged 15.5% (RETAIL SALES), 16.5% (RETAIL TRANSFERS),
-            and 14.5% (WAREHOUSE SALES) of rows. Excluding the zeros lowers these to 12.7% (RETAIL SALES), 10.4%
-            (RETAIL TRANSFERS), and 13.8% (WAREHOUSE SALES). The outliers that remain after excluding the zeros 
-            are likely real sales from high-volume items. Because the analysis uses monthly sales totals, removing
-            them would understate those totals, so they were kept.
+            items sell far more than most.  Excluding the zeros lowers these to 12.7% (RETAIL SALES), 10.4%
+            (RETAIL TRANSFERS), and 13.8% (WAREHOUSE SALES). Because the analysis uses monthly sales totals, 
+            removing them would understate those totals, so they were kept.
 - Negative values: The negative values are likely to be real returns or adjustments because that is 
                     a common way to represent negative values in accounting. There are also very 
                     few of them compared to the amount of other values, so they were kept.
