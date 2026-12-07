@@ -16,7 +16,7 @@ primary = ChatGoogleGenerativeAI(
     model="gemini-3.5-flash", temperature=0.1, max_retries=6, timeout=90
 )
 backup = ChatGoogleGenerativeAI(
-    model="gemini-2.5-flash", temperature=0.1, max_retries=3, timeout=90
+    model="gemini-3.5-flash-lite", temperature=0.1, max_retries=3, timeout=90
 )
 llm = primary.with_fallbacks([backup])
 
@@ -31,6 +31,7 @@ MONTH_NAMES = {
     1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun",
     7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec",
 }
+NUMERIC_COLS = ["RETAIL SALES", "RETAIL TRANSFERS", "WAREHOUSE SALES"]
 
 # helper start
 
@@ -90,7 +91,7 @@ def build_monthly_sales(df: pd.DataFrame):
     return monthly
 
 def build_compact_summary(df: pd.DataFrame, alc_df: pd.DataFrame, monthly_df: pd.DataFrame):
-    numeric_cols = [c for c in ["RETAIL SALES", "RETAIL TRANSFERS", "WAREHOUSE SALES"] if c in alc_df.columns]
+    numeric_cols = [c for c in NUMERIC_COLS if c in alc_df.columns]
     item_counts = df["ITEM TYPE"].value_counts(dropna=False).to_dict() if "ITEM TYPE" in df.columns else {}
     monthly_grid = (
         monthly_df.pivot(index="YEAR", columns="MONTH", values="total_retail_sales")
@@ -147,20 +148,13 @@ if upload_file is None:
 data = load_data(upload_file)
 
 
-st.subheader("Data Overview")
+st.header("Data Overview")
 # print the header
 st.dataframe(data.head())
-
-st.subheader("Descriptive Statistics")
 
 alc_data = filter_alcoholic(data)
 monthly_df = build_monthly_sales(data)
 summary = build_compact_summary(data, alc_data, monthly_df)
-
-stats_cols = ["total_retail_sales", "mean_item_retail_sales", "median_item_retail_sales", "item_rows"]
-st.write("**All alcoholic sales, monthly totals**")
-st.dataframe(monthly_df[stats_cols].describe().round(2))
-
 
 
 if "overview" not in st.session_state:
@@ -201,11 +195,80 @@ if st.session_state.overview is None:
 st.subheader("AI Analysis Overview")
 st.write(st.session_state.overview)
 
+st.subheader("Data Quality")
 
+missing = alc_data.isnull().sum().to_frame("missing")
+missing["pct"] = (missing["missing"] / len(alc_data) * 100).round(4)
+missing_nonzero = missing[missing["missing"] > 0]
+if missing_nonzero.empty:
+    st.write("No missing values in the alcoholic-beverage rows.")
+else:
+    st.dataframe(missing_nonzero)
 
-# st.header("Date Cleaning")
-# the stratage for how to clean the data goes here as well
+def iqr_outliers(s: pd.Series):
+    q1, q3 = s.quantile([0.25, 0.75])
+    iqr = q3 - q1
+    return (s < q1 - 1.5 * iqr) | (s > q3 + 1.5 * iqr)
 
+rows = []
+for col in NUMERIC_COLS:
+    if col not in alc_data.columns:
+        continue
+    values = alc_data[col].dropna()
+    mask = iqr_outliers(values)
+    rows.append({
+        "column": col,
+        "non-missing rows": len(values),
+        "IQR outliers": int(mask.sum()),
+        "outlier%": round(mask.mean() * 100, 3),
+        "negative rows": int((values < 0).sum()),
+        "negative rows%": round((values < 0).mean() * 100, 4),
+        "zero rows": int((values == 0).sum()),
+        "zero rows%": round((values == 0).mean() * 100, 1),
+    })
+
+st.write("**Outliers and negative values by column (IQR rule)**")
+st.dataframe(pd.DataFrame(rows).set_index("column"))
+
+rows = []
+for col in NUMERIC_COLS:
+    if col not in alc_data.columns:
+        continue
+    values = alc_data[col].dropna()
+    nonzero = values[values != 0]
+    mask = iqr_outliers(nonzero)
+    rows.append({
+        "column": col,
+        "non-zero rows": len(nonzero),
+        "IQR outliers": int(mask.sum()),
+        "outlier%": round(mask.mean() * 100, 3),
+    })
+st.write("**Outliers without the zero values by column (IQR rule)**")
+st.dataframe(pd.DataFrame(rows).set_index("column"))
+
+st.markdown("""
+**Handling decisions**
+- Missing values: There are only missing values in the SUPPLIER column and 
+                because SUPPLIER is not part of the data that is getting 
+                analyzed it does not need to be directly handled.
+- Outliers: Many values are zero, which inflates the outlier count, most noticeably for RETAIL TRANSFERS. 
+            The outliers that remain reflect the heavy right skew of sales data, where a few high-volume 
+            items sell far more than most. The IQR rule flagged 15.5% (RETAIL SALES), 16.5% (RETAIL TRANSFERS),
+            and 14.5% (WAREHOUSE SALES) of rows. Excluding the zeros lowers these to 12.7% (RETAIL SALES), 10.4%
+            (RETAIL TRANSFERS), and 13.8% (WAREHOUSE SALES). The outliers that remain after excluding the zeros 
+            are likely real sales from high-volume items. Because the analysis uses monthly sales totals, removing
+            them would understate those totals, so they were kept.
+- Negative values: The negative values are likely to be real returns or adjustments because that is 
+                    a common way to represent negative values in accounting. There are also very 
+                    few of them compared to the amount of other values, so they were kept.
+                    The negative values are 0.0349% (RETAIL SALES), 0.3017% (RETAIL TRANSFERS), and 0.1747% (WAREHOUSE SALES) of the rows.
+""")
+
+st.subheader("Descriptive Statistics")
+
+stats_cols = ["total_retail_sales", "mean_item_retail_sales", "median_item_retail_sales", "item_rows"]
+st.write("**All alcoholic sales, monthly totals**")
+st.dataframe(monthly_df[stats_cols].describe().round(2))
 
 
 
