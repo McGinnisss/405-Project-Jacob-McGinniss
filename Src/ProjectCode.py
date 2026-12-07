@@ -152,6 +152,11 @@ st.header("Data Overview")
 # print the header
 st.dataframe(data.head())
 
+st.write("The dataset had non-alcoholic items and those were filtered out for the analysis. " \
+        "The rest of the project is based on the alcoholic beverage rows only. This was done " \
+        "because the research question is about alcoholic beverage sales, and including " \
+        "non-alcoholic items would skew the results.")
+
 alc_data = filter_alcoholic(data)
 monthly_df = build_monthly_sales(data)
 summary = build_compact_summary(data, alc_data, monthly_df)
@@ -210,6 +215,7 @@ def iqr_outliers(s: pd.Series):
     iqr = q3 - q1
     return (s < q1 - 1.5 * iqr) | (s > q3 + 1.5 * iqr)
 
+# for the values including zeros
 rows = []
 for col in NUMERIC_COLS:
     if col not in alc_data.columns:
@@ -229,7 +235,7 @@ for col in NUMERIC_COLS:
 
 st.write("**Outliers and negative values by column (IQR rule)**")
 st.dataframe(pd.DataFrame(rows).set_index("column"))
-
+# for the non-zero values
 rows = []
 for col in NUMERIC_COLS:
     if col not in alc_data.columns:
@@ -246,11 +252,13 @@ for col in NUMERIC_COLS:
 st.write("**Outliers without the zero values by column (IQR rule)**")
 st.dataframe(pd.DataFrame(rows).set_index("column"))
 
+
 st.markdown("""
 **Handling decisions**
-- Missing values: There are only missing values in the SUPPLIER column and 
-                because SUPPLIER is not part of the data that is getting 
-                analyzed it does not need to be directly handled.
+- Missing values: In the part of the dataset that is getting used in this project 
+                There are only missing values in the SUPPLIER column and 
+                because SUPPLIER is not relevant to the total sales it does 
+                not need to be directly handled.
 - Outliers: The IQR rule flagged 15.5% (RETAIL SALES), 16.5% (RETAIL TRANSFERS), and 14.5% (WAREHOUSE SALES) 
             of rows. Many values are zero, which inflates the outlier count, most noticeably for RETAIL TRANSFERS. 
             The outliers that remain reflect the heavy right skew of sales data, where a few high-volume 
