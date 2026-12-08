@@ -89,7 +89,7 @@ def build_monthly_sales(df: pd.DataFrame):
         monthly["YEAR"].astype(str) + "-" + monthly["MONTH"].astype(str).str.zfill(2)
     )
     return monthly
-
+# is done so that the summary can be passed to the AI model for analysis without sending the entire dataset; uses less tokens and is faster
 def build_compact_summary(df: pd.DataFrame, alc_df: pd.DataFrame, monthly_df: pd.DataFrame):
     numeric_cols = [c for c in NUMERIC_COLS if c in alc_df.columns]
     item_counts = df["ITEM TYPE"].value_counts(dropna=False).to_dict() if "ITEM TYPE" in df.columns else {}
@@ -368,16 +368,65 @@ except Exception as e:
     st.error(f"The AI-generated plot code failed: {e}")
 
 
+# prompt for the steps of a formal statistical analysis
 @st.cache_data
-def steps_eda():
-    return get_text(llm.invoke("What are the steps of EDA? Please provide a concise answer"))
+def steps_stats_analysis():
+    prompt = f"""
+        You are a data analyst.
+
+        Dataset Summary:
+
+        {summary}
+
+        Research Question: {RESEARCH_QUESTION}
+
+        Describe the steps to perform a formal statistical analysis that answers the
+        research question. Choose the test(s) that fit the data and the question, and
+        briefly justify the choice.
 
 
+        Rules:
+        1. Use a numbered list.
+        2. Include the null and alternative hypotheses, the assumption checks, the
+        test itself, and how to interpret the result.
+        3. If the summary doesn't contain enough information for a step, say so
+        instead of guessing.
+    """
+    return get_text(llm.invoke(prompt))
 
+st.subheader("Steps of a Formal Statistical Analysis")
+st.markdown(steps_stats_analysis())
 
+st.subheader("Interpretation of the Statistical Analysis Steps and Decision Making")
+st.markdown("""
+            ### Hypothesis
+            The Null Hypothesis: There is no significant difference in mean retail 
+            sales of alcoholic beverages across the months of the year 
+            (i.e., monthly retail sales are equal across all months). 
+            Alternative Hypothesis: There is a significant difference in mean retail 
+            sales of alcoholic beverages across at least one month compared to the others, 
+            indicating seasonality.
+            The Null Hypothesis and the Alternative Hypothesis are acceptable Hypothesiss becuase they 
+            match the research question and are mutually exclusive. The Null Hypothesis assumes that there 
+            is no effect or difference, while the Alternative Hypothesis suggests that there is an effect or 
+            difference. 
 
+            """)
 
+def data_prep_agg_code():
+    prompt = f"""
 
+        You are a data analyst.
+
+        Dataset Summary:
+
+        {summary}
+
+        Research Question: {RESEARCH_QUESTION}
+
+        Write Python code that prepares the data for a formal statistical analysis that answers the
+        
+        """
 
 
 st.write("https://github.com/McGinnisss/405-Project-Jacob-McGinniss")
