@@ -7,6 +7,8 @@ import seaborn as sns
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 
+# note all analysis of the AI-generated content is done based off of the version that is in the PDF report
+
 RESEARCH_QUESTION = (
     "During the period covered by this dataset, do retail sales of alcoholic beverages show "
     "consistent seasonal differences across months?"
@@ -351,6 +353,15 @@ Rules:
     response = llm.invoke(prompt)
     st.session_state.EDA_figure_code = extract_code(response)
 
+st.markdown("""
+**Handling decisions for AI Suggested Plots**
+
+Accepted the AI-suggested plots as they are appropriate for the data and research question. 
+The plots will help visualize the seasonal patterns in retail sales of alcoholic beverages 
+across different months and years, which is essential for answering the research question.
+
+""")
+
 st.subheader("AI Suggested Plot code")
 st.code(st.session_state.EDA_figure_code, language="python")
 
@@ -366,7 +377,17 @@ try:
             plt.close(fig)
 except Exception as e:
     st.error(f"The AI-generated plot code failed: {e}")
+st.markdown("""
+**Handling decisions for AI Suggested Plots code and the Plots**
 
+Accepted code as there was no issue with it. 
+Something to note about some of the plots is that when it is 
+based off of the total from specific months across several years, the plots are likely to be 
+missleading because the data is not evenly distributed across the years.
+Some months have more data than others, which can skew the results.
+There is also a trend of increasing sales over the years, which can also affect the results.
+
+""")
 
 # prompt for the steps of a formal statistical analysis
 @st.cache_data
@@ -406,12 +427,10 @@ st.markdown(steps_stats_analysis())
 st.subheader("Interpretation of the Statistical Analysis Steps and Decision Making")
 st.markdown("""
             ### Hypothesis
-            The Null Hypothesis: There is no significant difference in mean retail 
-            sales of alcoholic beverages across the months of the year 
-            (i.e., monthly retail sales are equal across all months). 
-            Alternative Hypothesis: There is a significant difference in mean retail 
-            sales of alcoholic beverages across at least one month compared to the others, 
-            indicating seasonality.
+            The Null Hypothesis: Controlling for differences between years, there is no difference in 
+            mean monthly retail sales across months.
+            Alternative Hypothesis: Controlling for differences between years, at least one month has 
+            a significantly different mean retail sale level compared to other months.
             The Null Hypothesis and the Alternative Hypothesis are acceptable Hypothesiss becuase they 
             match the research question and are mutually exclusive. The Null Hypothesis assumes that there 
             is no effect or difference, while the Alternative Hypothesis suggests that there is an effect or 
@@ -619,39 +638,37 @@ for fig in figs:
     plt.close(fig)
 
 
-if "stats_code" not in st.session_state:
-    st.session_state.stats_code = None
 
 
-prompt = f"""
-You are an expert Python data analyst.
+# prompt = f"""
+# You are an expert Python data analyst.
 
-Research question: {RESEARCH_QUESTION}
+# Research question: {RESEARCH_QUESTION}
 
-Give:
-1. One baseline machine learning model (e.g., Logistic Regression, Decision Tree, Linear Regression)
-2. One more advanced model (e.g., Random Forest, XGBoost, LightGBM, Neural Networks)
-That fits the data and the research question. For each model, provide:
-- Model type and library to use
-- How to prepare the data for the model
-- Reasoning for why the model is appropriate
-- How to evaluate the model's performance (metrics, cross-validation, etc.)
-- Any hyperparameter tuning or feature engineering steps that should be considered.
+# Give:
+# 1. One baseline machine learning model (e.g., Logistic Regression, Decision Tree, Linear Regression)
+# 2. One more advanced model (e.g., Random Forest, XGBoost, LightGBM, Neural Networks)
+# That fits the data and the research question. For each model, provide:
+# - Model type and library to use
+# - How to prepare the data for the model
+# - Reasoning for why the model is appropriate
+# - How to evaluate the model's performance (metrics, cross-validation, etc.)
+# - Any hyperparameter tuning or feature engineering steps that should be considered.
 
-<analysis_plan>
-{plan}
-</analysis_plan>
+# <analysis_plan>
+# {plan}
+# </analysis_plan>
 
-Data:
+# Data:
 
 
-Rules:
+# Rules:
 
-"""
-    st.session_state.stats_code = extract_code(llm.invoke(prompt))
+# """
 
-st.subheader("AI-Written Statistical Analysis Code")
-st.code(st.session_state.stats_code, language="python")
+
+# st.subheader("AI-Written Statistical Analysis Code")
+# st.code(st.session_state.stats_code, language="python")
 
 
 st.write("https://github.com/McGinnisss/405-Project-Jacob-McGinniss")
