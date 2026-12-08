@@ -75,3 +75,19 @@ p
 0.05
 p≥0.05, fail to reject the null hypothesis and conclude there is insufficient evidence of consistent seasonal differences.
 Note: The summary highlights severe data gaps (e.g., entire months and years are missing or NaN). The dataset summary does not contain enough information to guarantee that a balanced 12-month repeated-measures design can be executed without severe imputation or bias.
+
+
+
+# Decision
+
+    ### Hypothesis
+    The Null Hypothesis: There is no significant difference in mean retail 
+    sales of alcoholic beverages across the months of the year 
+    (i.e., monthly retail sales are equal across all months). 
+    Alternative Hypothesis: There is a significant difference in mean retail 
+    sales of alcoholic beverages across at least one month compared to the others, 
+    indicating seasonality.
+    The Null Hypothesis and the Alternative Hypothesis are acceptable Hypothesiss becuase they 
+    match the research question and are mutually exclusive. The Null Hypothesis assumes that there 
+    is no effect or difference, while the Alternative Hypothesis suggests that there is an effect or 
+    difference. 
