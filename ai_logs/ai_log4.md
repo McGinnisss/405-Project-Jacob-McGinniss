@@ -25,7 +25,7 @@
     test itself; Explain why the test is appropriate.
     3. If the summary doesn't contain enough information for a step, say so
     instead of guessing.
-## Output
+# Output
 ## Steps of a Formal Statistical Analysis
 To determine whether retail sales of alcoholic beverages show consistent seasonal differences across months, the statistical analysis must account for the panel structure of the data, year-to-year baseline sales differences, and missing month-year observations.
 

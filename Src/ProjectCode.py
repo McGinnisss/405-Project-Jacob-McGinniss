@@ -419,20 +419,240 @@ st.markdown("""
 
             """)
 
-def data_prep_agg_code():
+
+if "stats_code" not in st.session_state:
+    st.session_state.stats_code = None
+
+if st.session_state.stats_code is None:
+    plan = steps_stats_analysis()   # the AI-written plan shown above
     prompt = f"""
+You are an expert Python data analyst.
 
-        You are a data analyst.
+Write executable Python code that carries out the statistical analysis plan below
+on the data provided. Follow the plan: use the tests it names, in its order.
 
-        Dataset Summary:
+Research question: {RESEARCH_QUESTION}
 
-        {summary}
+<analysis_plan>
+{plan}
+</analysis_plan>
 
-        Research Question: {RESEARCH_QUESTION}
+Data:
+- A pandas DataFrame named `monthly_df` already exists. Do not load or create data.
+- Columns: YEAR, MONTH, total_retail_sales, mean_item_retail_sales,
+  median_item_retail_sales, item_rows, month_label, year_month.
+- One row per year-month (about 27 rows). Many year-month combinations are
+  missing, so the design is unbalanced. Overall sales levels differ by year.
 
-        Write Python code that prepares the data for a formal statistical analysis that answers the
+Rules:
+1. `monthly_df`, `pd`, `np`, `plt`, `sns`, `sm`
+2. Store all numeric results in a dict named `results`, with clear keys
+   (for example "primary_F", "primary_p", "shapiro_p", "log_primary_p").
+   Values must be plain Python floats or strings, not model objects.
+3. Store any ANOVA tables or post-hoc tables as DataFrames in a dict named `tables`.
+4. Append every figure to a list named `figs`. Give each a title and axis labels.
+5. Wrap each test in try/except. If a test fails, set its entry in `results`
+   to a string starting with "FAILED:" and the error message, and continue.
+6. Add a short comment above each section saying which step of the plan it implements.
+7. Return ONLY Python code, no markdown fences, no explanation.
+"""
+    st.session_state.stats_code = extract_code(llm.invoke(prompt))
+
+st.subheader("AI-Written Statistical Analysis Code")
+st.code(st.session_state.stats_code, language="python")
+
+
+# the following code is the AI-generated statistical analysis code. More iformation can be found in ai_log5
+# ai code start
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from scipy import stats
+from statsmodels.stats.diagnostic import het_breuschpagan
+from statsmodels.stats.stattools import durbin_watson
+from statsmodels.stats.multicomp import pairwise_tukeyhsd
+
+# Initialize required output structures
+results = {}
+tables = {}
+figs = []
+
+# ---------------------------------------------------------
+# Step 1: Data Preparation and Modeling Approach for Structural Data Problems
+# ---------------------------------------------------------
+try:
+    monthly_df['MONTH_cat'] = monthly_df['MONTH'].astype(str)
+    monthly_df['YEAR_cat'] = monthly_df['YEAR'].astype(str)
+    results['n_observations'] = int(len(monthly_df))
+    results['n_years'] = int(monthly_df['YEAR'].nunique())
+    results['n_months'] = int(monthly_df['MONTH'].nunique())
+except Exception as e:
+    results['step1_prep'] = f"FAILED: {str(e)}"
+
+# ---------------------------------------------------------
+# Step 2: Primary Test: Two-Way Fixed-Effects Linear Regression (or Unbalanced Two-Way ANOVA)
+# ---------------------------------------------------------
+try:
+    # Fit OLS Two-Way Fixed-Effects model controlling for baseline year differences
+    fe_model = smf.ols('total_retail_sales ~ C(MONTH_cat) + C(YEAR_cat)', data=monthly_df).fit()
+    
+    # Unbalanced Two-Way ANOVA Table (Type 2 SS)
+    anova_tbl = sm.stats.anova_lm(fe_model, typ=2)
+    tables['anova_table'] = anova_tbl
+    
+    results['primary_F'] = float(anova_tbl.loc['C(MONTH_cat)', 'F'])
+    results['primary_p'] = float(anova_tbl.loc['C(MONTH_cat)', 'PR(>F)'])
+    results['year_effect_F'] = float(anova_tbl.loc['C(YEAR_cat)', 'F'])
+    results['year_effect_p'] = float(anova_tbl.loc['C(YEAR_cat)', 'PR(>F)'])
+    
+    # Assumption Check 1: Normality of Residuals (Shapiro-Wilk)
+    residuals = fe_model.resid
+    shapiro_stat, shapiro_p = stats.shapiro(residuals)
+    results['shapiro_stat'] = float(shapiro_stat)
+    results['shapiro_p'] = float(shapiro_p)
+    
+    # Assumption Check 2: Homoscedasticity (Breusch-Pagan)
+    bp_stat, bp_p, f_stat, f_p = het_breuschpagan(residuals, fe_model.model.exog)
+    results['breusch_pagan_stat'] = float(bp_stat)
+    results['breusch_pagan_p'] = float(bp_p)
+    
+    # Assumption Check 3: Independence (Durbin-Watson Autocorrelation)
+    dw_stat = durbin_watson(residuals)
+    results['durbin_watson'] = float(dw_stat)
+
+    # Visualization 1: Monthly Distribution of Sales
+    fig1, ax1 = plt.subplots(figsize=(10, 6))
+    sns.boxplot(data=monthly_df, x='MONTH', y='total_retail_sales', ax=ax1, palette='Blues')
+    sns.stripplot(data=monthly_df, x='MONTH', y='total_retail_sales', color='black', alpha=0.6, jitter=0.2, ax=ax1)
+    ax1.set_title('Retail Sales of Alcoholic Beverages Across Months (Seasonal Pattern)')
+    ax1.set_xlabel('Month')
+    ax1.set_ylabel('Total Retail Sales ($)')
+    figs.append(fig1)
+
+    # Visualization 2: Q-Q Plot of Model Residuals
+    fig2, ax2 = plt.subplots(figsize=(8, 6))
+    sm.qqplot(residuals, line='s', ax=ax2)
+    ax2.set_title('Q-Q Plot of Fixed-Effects Regression Residuals')
+    ax2.set_xlabel('Theoretical Quantiles')
+    ax2.set_ylabel('Sample Quantiles')
+    figs.append(fig2)
+
+except Exception as e:
+    results['primary_test'] = f"FAILED: {str(e)}"
+
+# ---------------------------------------------------------
+# Step 3: Secondary/Robustness Test: Skillings-Mack Test (Non-Parametric Unbalanced Block Test)
+# ---------------------------------------------------------
+try:
+    df_sm = monthly_df[['YEAR', 'MONTH', 'total_retail_sales']].dropna()
+    months = sorted(df_sm['MONTH'].unique())
+    k = len(months)
+    month_idx = {m: i for i, m in enumerate(months)}
+    
+    A = np.zeros(k)
+    V = np.zeros((k, k))
+    
+    for y, group in df_sm.groupby('YEAR'):
+        t_i = len(group)
+        if t_i < 2:
+            continue
+        w_i = np.sqrt(12.0 / (t_i + 1))
+        ranks = stats.rankdata(group['total_retail_sales'])
         
-        """
+        m_list = group['MONTH'].values
+        for idx_in_g, m in enumerate(m_list):
+            j = month_idx[m]
+            r_ij = ranks[idx_in_g]
+            A[j] += w_i * (r_ij - (t_i + 1) / 2.0)
+            V[j, j] += (t_i - 1.0)
+            for idx_in_g2, m2 in enumerate(m_list):
+                if idx_in_g != idx_in_g2:
+                    j2 = month_idx[m2]
+                    V[j, j2] -= 1.0
+
+    V_pinv = np.linalg.pinv(V)
+    sm_stat = float(A.T @ V_pinv @ A)
+    sm_df_val = k - 1
+    sm_p = float(stats.chi2.sf(sm_stat, sm_df_val))
+    
+    results['skillings_mack_stat'] = sm_stat
+    results['skillings_mack_df'] = int(sm_df_val)
+    results['skillings_mack_p'] = sm_p
+
+except Exception as e:
+    results['skillings_mack_test'] = f"FAILED: {str(e)}"
+
+# ---------------------------------------------------------
+# Step 4: Post-Hoc Pairwise Comparisons (If Main Test is Significant)
+# ---------------------------------------------------------
+try:
+    tukey_res = pairwise_tukeyhsd(endog=monthly_df['total_retail_sales'], groups=monthly_df['MONTH'], alpha=0.05)
+    tukey_data = tukey_res._results_table.data
+    tukey_df = pd.DataFrame(tukey_data[1:], columns=tukey_data[0])
+    tables['post_hoc_tukey'] = tukey_df
+    results['min_post_hoc_p_adj'] = float(tukey_df['p-adj'].min())
+except Exception as e:
+    results['post_hoc_test'] = f"FAILED: {str(e)}"
+
+# ai code end
+
+st.subheader("Statistical Analysis Results")
+
+st.write("**Key results**")
+results_df = pd.DataFrame(
+    {"value": [str(v) for v in results.values()]},
+    index=list(results.keys()),
+)
+st.dataframe(results_df)
+
+# ANOVA table, Tukey table, etc.
+for name, tbl in tables.items():
+    st.write(f"**{name}**")
+    st.dataframe(tbl)
+
+# figures
+for fig in figs:
+    st.pyplot(fig)
+    plt.close(fig)
+
+
+if "stats_code" not in st.session_state:
+    st.session_state.stats_code = None
+
+
+prompt = f"""
+You are an expert Python data analyst.
+
+Research question: {RESEARCH_QUESTION}
+
+Give:
+1. One baseline machine learning model (e.g., Logistic Regression, Decision Tree, Linear Regression)
+2. One more advanced model (e.g., Random Forest, XGBoost, LightGBM, Neural Networks)
+That fits the data and the research question. For each model, provide:
+- Model type and library to use
+- How to prepare the data for the model
+- Reasoning for why the model is appropriate
+- How to evaluate the model's performance (metrics, cross-validation, etc.)
+- Any hyperparameter tuning or feature engineering steps that should be considered.
+
+<analysis_plan>
+{plan}
+</analysis_plan>
+
+Data:
+
+
+Rules:
+
+"""
+    st.session_state.stats_code = extract_code(llm.invoke(prompt))
+
+st.subheader("AI-Written Statistical Analysis Code")
+st.code(st.session_state.stats_code, language="python")
 
 
 st.write("https://github.com/McGinnisss/405-Project-Jacob-McGinniss")
+
