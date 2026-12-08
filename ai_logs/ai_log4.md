@@ -87,16 +87,3 @@ If the overall $F$-test (or Skillings-Mack test) yields $p < 0.05$, perform post
 - **The Test:** Pairwise marginal mean comparisons using Tukey's Honestly Significant Difference (HSD) or Bonferroni-adjusted $t$-tests (or Nemenyi test for non-parametric).
 - **Why Appropriate:** Controls the family-wise error rate (Type I error) across the 66 possible pairwise monthly comparisons while isolating which specific months drive seasonal differences.
 
-# Decision
-
-    ### Hypothesis
-    The Null Hypothesis: There is no significant difference in mean retail 
-    sales of alcoholic beverages across the months of the year 
-    (i.e., monthly retail sales are equal across all months). 
-    Alternative Hypothesis: There is a significant difference in mean retail 
-    sales of alcoholic beverages across at least one month compared to the others, 
-    indicating seasonality.
-    The Null Hypothesis and the Alternative Hypothesis are acceptable Hypothesiss becuase they 
-    match the research question and are mutually exclusive. The Null Hypothesis assumes that there 
-    is no effect or difference, while the Alternative Hypothesis suggests that there is an effect or 
-    difference. 
