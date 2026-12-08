@@ -479,6 +479,21 @@ Rules:
 
 st.subheader("AI-Written Statistical Analysis Code")
 st.code(st.session_state.stats_code, language="python")
+st.markdown("""
+**Handling decisions for AI Generated Code for Statistical Analysis**
+The AI-generated code was accepted as it is appropriate for the data and the research question.
+With a few small changes such as:
+from 
+    V[j, j] += (t_i - 1.0) / t_i
+to 
+    V[j, j] += (t_i - 1.0)
+and from 
+    V[j, j2] -= 1.0 / t_i
+to
+    V[j, j2] -= 1.0
+
+
+""")
 
 
 # the following code is the AI-generated statistical analysis code. More iformation can be found in ai_log5
@@ -636,6 +651,7 @@ for name, tbl in tables.items():
 for fig in figs:
     st.pyplot(fig)
     plt.close(fig)
+
 
 
 
