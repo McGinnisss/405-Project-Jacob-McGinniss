@@ -380,15 +380,21 @@ def steps_stats_analysis():
 
         Research Question: {RESEARCH_QUESTION}
 
-        Describe the steps to perform a formal statistical analysis that answers the
-        research question. Choose the test(s) that fit the data and the question, and
-        briefly justify the choice.
+        Describe the steps to perform a formal statistical analysis (e.g., t-test, ANOVA,
+        Chi-square test, correlation analysis) that answers the research question. Choose
+        the test(s) that fit the data and the question, and briefly justify the choice.
+        
+        Data problems the analysis must address:
+        1. Some years are missing entirely, and some years only have a few months.
+        2. Overall sales levels differ between years, which could be mistaken
+           for a month effect.
+        Explain how your chosen test handles these problems.
 
-
+        
         Rules:
         1. Use a numbered list.
-        2. Include the null and alternative hypotheses, the assumption checks, the
-        test itself, and how to interpret the result.
+        2. For each test: Include the null and alternative hypotheses; The assumption checks; The
+        test itself; Explain why the test is appropriate.
         3. If the summary doesn't contain enough information for a step, say so
         instead of guessing.
     """
