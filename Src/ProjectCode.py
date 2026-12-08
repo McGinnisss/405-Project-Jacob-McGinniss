@@ -481,7 +481,8 @@ st.subheader("AI-Written Statistical Analysis Code")
 st.code(st.session_state.stats_code, language="python")
 st.markdown("""
 **Handling decisions for AI Generated Code for Statistical Analysis**
-The AI-generated code was accepted as it is appropriate for the data and the research question.
+
+The AI-generated code was mostly accepted as it was mostly appropriate for the data and the research question.
 With a few small changes such as:
 from 
     V[j, j] += (t_i - 1.0) / t_i
@@ -492,6 +493,9 @@ and from
 to
     V[j, j2] -= 1.0
 
+This was done to fix the Skillings-Mack test code to be more appropriate for the data and the research question.
+The reason for the acceptace of the AI-generated code is that it was mostly appropriate for the data and the research question.
+None of the methods discused in class fit the dataset in a way were most of the data did not have to be removed. 
 
 """)
 
@@ -653,39 +657,21 @@ for fig in figs:
     plt.close(fig)
 
 
+st.markdown("""
+**Figures From The Statistical Analysis**
+
+These figures do not have quite the same bias 
+as the previous figures because they are based 
+off of the statistics insead of the raw data.
 
 
+### **Conclusion From The Statistical Analysis**
 
-# prompt = f"""
-# You are an expert Python data analyst.
-
-# Research question: {RESEARCH_QUESTION}
-
-# Give:
-# 1. One baseline machine learning model (e.g., Logistic Regression, Decision Tree, Linear Regression)
-# 2. One more advanced model (e.g., Random Forest, XGBoost, LightGBM, Neural Networks)
-# That fits the data and the research question. For each model, provide:
-# - Model type and library to use
-# - How to prepare the data for the model
-# - Reasoning for why the model is appropriate
-# - How to evaluate the model's performance (metrics, cross-validation, etc.)
-# - Any hyperparameter tuning or feature engineering steps that should be considered.
-
-# <analysis_plan>
-# {plan}
-# </analysis_plan>
-
-# Data:
-
-
-# Rules:
-
-# """
-
-
-# st.subheader("AI-Written Statistical Analysis Code")
-# st.code(st.session_state.stats_code, language="python")
+From my undersanding of the results from the statistical analysis, 
+there is a difference in mean monthly retail sales across months, 
+controlling for differences between years. This is based on the 
+primary F being 6.6.
+""")
 
 
 st.write("https://github.com/McGinnisss/405-Project-Jacob-McGinniss")
-
